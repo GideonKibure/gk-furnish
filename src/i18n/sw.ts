@@ -897,6 +897,7 @@ export const sw: Dictionary = {
     inHouse: "Imetengenezwa katika karakana yetu Mbeya",
     partner: "Imetengenezwa na karakana mshirika inayoaminika",
     video: "Tazama video",
+    pauseVideo: "Sitisha video",
     choose: "Chagua machaguo yako",
   },
   delivery: {

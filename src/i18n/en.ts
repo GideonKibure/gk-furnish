@@ -895,6 +895,7 @@ export const en = {
     inHouse: "Made in our Mbeya workshop",
     partner: "Made by a trusted partner workshop",
     video: "Watch video",
+    pauseVideo: "Pause video",
     choose: "Choose your options",
   },
   delivery: {

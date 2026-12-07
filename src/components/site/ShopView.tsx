@@ -258,7 +258,7 @@ export function ShopView({
             }
           />
         ) : (
-          <ProductGrid products={list} eagerFirst className="xl:grid-cols-3 2xl:grid-cols-4" />
+          <ProductGrid products={list} eagerFirst autoplay className="xl:grid-cols-3 2xl:grid-cols-4" />
         )}
       </div>
 

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { MapPin, Pause, Play, ShoppingCart } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DiscountBadge } from "@/components/brand/DiscountBadge";
 import { EmptyState } from "@/components/brand/EmptyState";
 import { StarRating } from "@/components/brand/StarRating";
@@ -23,9 +23,20 @@ import { LikeButton } from "./ProductEngagement";
 import { ProductVideo } from "./ProductVideo";
 import { useSaveData } from "./SaveData";
 
-export function ProductCard({ product, rating, priority = false }: { product: Product; rating?: RatingSummary | undefined; priority?: boolean }) {
+export function ProductCard({
+  product,
+  rating,
+  priority = false,
+  autoplay = false,
+}: {
+  product: Product;
+  rating?: RatingSummary | undefined;
+  priority?: boolean;
+  autoplay?: boolean;
+}) {
   const { t, lang } = useLang();
   const { on: saveData } = useSaveData();
+  const reduceMotion = useReducedMotion();
   const addToCart = useAddToCart();
   const [open, setOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -43,6 +54,9 @@ export function ProductCard({ product, rating, priority = false }: { product: Pr
   const sources = !saveData && cover ? cardSrcSet(cover) : null;
   const hover = images[1]?.src;
   const videoSrc = productVideoSrc(product);
+  useEffect(() => {
+    if (autoplay && videoSrc && !saveData && !reduceMotion) setPlaying(true);
+  }, [autoplay, videoSrc, saveData, reduceMotion]);
   const canBuy = canAddPricedProduct(unpriced, isPurchasable(product));
   const availability = availabilityFact(product);
   const hint = priceHintAmount(product, unpriced);
@@ -110,7 +124,7 @@ export function ProductCard({ product, rating, priority = false }: { product: Pr
             <button
               type="button"
               onClick={() => setPlaying((v) => !v)}
-              aria-label={t.pdp.video}
+              aria-label={playing ? t.pdp.pauseVideo : t.pdp.video}
               aria-pressed={playing}
               className="grid h-11 w-11 place-items-center rounded-full bg-white/95 text-navy shadow-sm transition-colors hover:bg-white"
             >
@@ -192,14 +206,36 @@ export function ConditionBadge({ condition }: { condition: string | null | undef
   );
 }
 
-export function ProductGrid({ products, className, eagerFirst = false }: { products: Product[]; className?: string; eagerFirst?: boolean }) {
+function useReducedMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReduce(media.matches);
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, []);
+  return reduce;
+}
+
+export function ProductGrid({
+  products,
+  className,
+  eagerFirst = false,
+  autoplay = false,
+}: {
+  products: Product[];
+  className?: string;
+  eagerFirst?: boolean;
+  autoplay?: boolean;
+}) {
   const { t } = useLang();
   const { data: ratings = {} } = useQuery(ratingSummaryQuery);
   if (!products.length) return <EmptyState title={t.shop.noResults} body={t.common.emptyProducts} />;
   return (
     <div className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4", className)}>
       {products.map((p, index) => (
-        <ProductCard key={p.id} product={p} rating={ratings[p.id]} priority={eagerFirst && index === 0} />
+        <ProductCard key={p.id} product={p} rating={ratings[p.id]} priority={eagerFirst && index === 0} autoplay={autoplay} />
       ))}
     </div>
   );
