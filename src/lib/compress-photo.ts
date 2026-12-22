@@ -31,3 +31,18 @@ export async function compressProductPhoto(file: File) {
     bitmap.close();
   }
 }
+
+/** One WebP up to 1600px for page images (hero, categories, gallery). Falls back to the original file. */
+export async function compressSitePhoto(file: File): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const out = await draw(bitmap, FULL);
+      return out.size < file.size ? out : file;
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return file;
+  }
+}

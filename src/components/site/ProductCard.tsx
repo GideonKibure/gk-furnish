@@ -22,6 +22,7 @@ import { PriceAskDialog } from "./PriceAskDialog";
 import { LikeButton } from "./ProductEngagement";
 import { ProductVideo } from "./ProductVideo";
 import { useSaveData } from "./SaveData";
+import { AUTOPLAY_VIDEO_LIMIT, readFastConnection } from "@/lib/save-data";
 
 export function ProductCard({
   product,
@@ -55,7 +56,7 @@ export function ProductCard({
   const hover = images[1]?.src;
   const videoSrc = productVideoSrc(product);
   useEffect(() => {
-    if (autoplay && videoSrc && !saveData && !reduceMotion) setPlaying(true);
+    if (autoplay && videoSrc && !saveData && !reduceMotion && readFastConnection()) setPlaying(true);
   }, [autoplay, videoSrc, saveData, reduceMotion]);
   const canBuy = canAddPricedProduct(unpriced, isPurchasable(product));
   const availability = availabilityFact(product);
@@ -80,7 +81,7 @@ export function ProductCard({
       <div className="relative aspect-square overflow-hidden bg-sand">
         <Link to="/products/$slug" params={{ slug: product.slug }} className="absolute inset-0 block" aria-label={name}>
           {playing && videoSrc && !saveData ? (
-            <ProductVideo src={videoSrc} poster={cover} className="absolute inset-0" />
+            <ProductVideo src={videoSrc} poster={cover ? cardVariantUrl(cover) : cover} className="absolute inset-0" />
           ) : (
             <>
               <img
@@ -232,10 +233,14 @@ export function ProductGrid({
   const { t } = useLang();
   const { data: ratings = {} } = useQuery(ratingSummaryQuery);
   if (!products.length) return <EmptyState title={t.shop.noResults} body={t.common.emptyProducts} />;
+  // Only the first few cards with a video may start on their own; each one costs mobile data.
+  const autoplayIds = new Set(
+    autoplay ? products.filter((p) => productVideoSrc(p)).slice(0, AUTOPLAY_VIDEO_LIMIT).map((p) => p.id) : [],
+  );
   return (
     <div className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4", className)}>
       {products.map((p, index) => (
-        <ProductCard key={p.id} product={p} rating={ratings[p.id]} priority={eagerFirst && index === 0} autoplay={autoplay} />
+        <ProductCard key={p.id} product={p} rating={ratings[p.id]} priority={eagerFirst && index === 0} autoplay={autoplayIds.has(p.id)} />
       ))}
     </div>
   );

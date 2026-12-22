@@ -162,7 +162,7 @@ function useAdminEmail() {
 function Logo({ className }: { className?: string }) {
   return (
     <span className="logo-slot">
-      <img src="/brand/gk-furnish-logo.png" alt="" width={812} height={908} className={cn("logo-mark w-auto shrink-0 object-contain", className)} />
+      <img src="/brand/gk-furnish-logo-240.webp" alt="" width={215} height={240} className={cn("logo-mark w-auto shrink-0 object-contain", className)} />
     </span>
   );
 }

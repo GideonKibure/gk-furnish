@@ -36,10 +36,10 @@ export function SiteFooter() {
           <div>
             <span className="logo-slot">
               <img
-                src="/brand/gk-furnish-logo.png"
+                src="/brand/gk-furnish-logo-240.webp"
                 alt={SITE.name}
-                width={812}
-                height={908}
+                width={215}
+                height={240}
                 decoding="async"
                 className="logo-mark h-20 w-auto"
               />

@@ -47,7 +47,7 @@ export function AuthCard({ title, intro, children }: { title: string; intro?: st
           <div className="hidden flex-col justify-between bg-navy p-8 text-white md:flex">
             <div>
               <span className="logo-slot">
-                <img src="/brand/gk-furnish-logo.png" alt="GK furnish" width={812} height={908} className="logo-mark h-20 w-auto" />
+                <img src="/brand/gk-furnish-logo-240.webp" alt="GK furnish" width={215} height={240} className="logo-mark h-20 w-auto" />
               </span>
               <span className="mt-3 block max-w-[12rem] text-xs leading-snug text-white/60">{t.shell.tagline}</span>
             </div>

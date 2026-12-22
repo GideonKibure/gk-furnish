@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AdminBadge, AdminCard, AdminPageHeader } from "@/components/admin/admin-ui";
 import { IMAGES, imageFor } from "@/data/images";
 import { resolveSiteImage } from "@/hooks/use-site-images";
+import { compressSitePhoto } from "@/lib/compress-photo";
 import { categoriesQuery } from "@/lib/catalog";
 import { listAdminPageSections, saveAdminGallery, setAdminSiteImage } from "@/lib/content.functions";
 import {
@@ -44,7 +45,7 @@ const GROUP_LABELS: Record<GalleryGroup, string> = {
 
 type UploadFile = { name: string; type: (typeof IMG_TYPES)[number]; base64: string };
 
-function toBase64(file: File) {
+function toBase64(file: Blob) {
   return new Promise<string>((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result).split(",")[1] ?? "");
@@ -65,7 +66,11 @@ async function readImageFile(e: ChangeEvent<HTMLInputElement>): Promise<UploadFi
     toast.error("Image must be 5MB or smaller");
     return null;
   }
-  return { name: file.name, type: file.type as UploadFile["type"], base64: await toBase64(file) };
+  // Shrink big photos before upload so phones download a small WebP, not the camera original.
+  const photo = await compressSitePhoto(file);
+  const type = (photo.type || file.type) as UploadFile["type"];
+  const name = type === "image/webp" ? file.name.replace(/\.[^.]+$/, "") + ".webp" : file.name;
+  return { name, type, base64: await toBase64(photo) };
 }
 
 type SlotView = { id: string; label: string; hint: string; fallback: string | null };
