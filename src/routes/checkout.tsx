@@ -9,7 +9,7 @@ import { PayInstructions } from "@/components/site/PayInstructions";
 import { PaymentPolicy } from "@/components/site/PaymentPolicy";
 import { Honeypot } from "@/components/site/Honeypot";
 import { MoneyTimeline } from "@/components/site/MoneyTimeline";
-import { WalletPicker } from "@/components/site/WalletPicker";
+import { checkPayNumber, PayNumberField } from "@/components/site/PayNumberField";
 import { formatAmount, formatPrice } from "@/config/site";
 import { useAuthUser } from "@/hooks/use-auth";
 import { useAuthPopup } from "@/hooks/use-auth-popup";
@@ -26,7 +26,6 @@ import { createCheckout, getCheckoutConfig } from "@/lib/checkout.functions";
 import { quoteCheckout } from "@/lib/checkout-quote";
 import { composeDeliveryLocation, deliveryFeeStatusFor, placeFromProfileLocation, type FulfilmentMethod } from "@/lib/delivery";
 import { DEFAULT_PAY_ACCOUNTS, DEFAULT_PAY_METHODS } from "@/lib/pay-accounts";
-import { phoneMatchesWallet, walletById, type WalletId } from "@/lib/palmpesa";
 import { advanceSettingsFrom } from "@/lib/payment-policy";
 import { selectedOptionPrice } from "@/lib/order-options";
 import { asksForPrice, isPurchasable } from "@/lib/product-display";
@@ -81,7 +80,8 @@ function CheckoutPage() {
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<"advance" | "full">("advance");
   const [payMethod, setPayMethod] = useState<"mobile" | "bank">("mobile");
-  const [wallet, setWallet] = useState<WalletId | null>(null);
+  // The PIN prompt goes to the contact number unless the customer types another one.
+  const [otherPayPhone, setOtherPayPhone] = useState(false);
   const methods = config?.methods ?? DEFAULT_PAY_METHODS;
   const payChannels = useMemo(
     () => (["mobile", "bank"] as const).filter((kind) => (kind === "bank" ? methods.nmb : methods.mpesa || methods.airtel)),
@@ -217,6 +217,7 @@ function CheckoutPage() {
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const snippePayNow = Boolean(config?.snippePayNow) && !manualPay;
   const promptPay = snippePayNow && payMethod === "mobile";
+  const contactPayCheck = checkPayNumber(form.phone);
   const collectionAddress = config?.collectionAddress ?? "Mbeya, Tanzania";
   const placeLabel = useMemo(
     () =>
@@ -245,24 +246,19 @@ function CheckoutPage() {
       setStep(0);
       return;
     }
-    if (!agreed) {
-      setErrors({ specs: t.checkout.specsRequired });
-      return;
-    }
-    if (!policiesAccepted) {
-      setErrors({ policies: t.validation.policiesRequired });
+    if (!agreed || !policiesAccepted) {
+      setErrors({ confirm: t.checkout.confirmAllRequired });
       return;
     }
     const customerPhone = normaliseTzMobile(form.phone);
-    const payPhone = (form.payment_phone || customerPhone || "").trim();
-    if (promptPay && !wallet) {
-      setErrors({ wallet: t.checkout.walletRequired });
-      return;
-    }
-    if (promptPay && wallet && !phoneMatchesWallet(payPhone, wallet)) {
-      setStep(1);
-      setErrors({ payment_phone: t.checkout.walletMismatch });
-      return;
+    const payPhone = ((otherPayPhone ? form.payment_phone : "") || customerPhone || "").trim();
+    if (promptPay) {
+      const check = checkPayNumber(payPhone);
+      if (!check.ok) {
+        setOtherPayPhone(true);
+        setErrors({ payment_phone: check.reason === "unknown" ? t.checkout.networkUnknown : t.validation.phoneInvalid });
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -306,7 +302,6 @@ function CheckoutPage() {
           notes: form.notes.trim(),
           payment_choice: choice,
           payment_method: payMethod,
-          ...(promptPay && wallet ? { wallet } : {}),
           payment_phone: payPhone,
           specs_agreed: true,
           policies_accepted: true,
@@ -604,22 +599,49 @@ function CheckoutPage() {
                     </div>
                     )}
                     {promptPay && (
-                      <div className="mt-4">
-                        <p className="mb-2 text-sm font-semibold text-navy">{t.checkout.walletTitle}</p>
-                        <WalletPicker value={wallet} onChange={setWallet} label={t.checkout.walletTitle} />
-                        <label className="field-label mt-3" htmlFor="c-pay-phone">{t.checkout.phone}</label>
-                        <input
-                          id="c-pay-phone"
-                          type="tel"
-                          className="field-input"
-                          autoComplete="tel"
-                          value={form.payment_phone}
-                          onChange={set("payment_phone")}
-                          {...invalid("payment_phone")}
-                        />
-                        <p className="mt-1.5 text-xs text-muted-foreground">{t.checkout.phoneHint}</p>
-                        {err("payment_phone")}
-                        {err("wallet")}
+                      <div className="mt-4 rounded-lg border border-border bg-white p-3">
+                        {!otherPayPhone && contactPayCheck.ok ? (
+                          <>
+                            <p className="text-sm text-navy">
+                              {fill(t.checkout.promptTo, { phone: form.phone.trim(), network: contactPayCheck.label })}
+                            </p>
+                            <button
+                              type="button"
+                              className="mt-1 min-h-11 text-sm font-semibold text-navy underline"
+                              onClick={() => {
+                                setForm((f) => ({ ...f, payment_phone: "" }));
+                                setOtherPayPhone(true);
+                              }}
+                            >
+                              {t.checkout.useOtherNumber}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <PayNumberField
+                              id="c-pay-phone"
+                              value={otherPayPhone ? form.payment_phone : form.phone}
+                              onChange={(value) => {
+                                setOtherPayPhone(true);
+                                setForm((f) => ({ ...f, payment_phone: value }));
+                                setErrors((current) => ({ ...current, payment_phone: "" }));
+                              }}
+                              error={errors["payment_phone"]}
+                            />
+                            {otherPayPhone && phoneOk(form.phone) && (
+                              <button
+                                type="button"
+                                className="mt-1 min-h-11 text-sm font-semibold text-navy underline"
+                                onClick={() => {
+                                  setOtherPayPhone(false);
+                                  setErrors((current) => ({ ...current, payment_phone: "" }));
+                                }}
+                              >
+                                {t.checkout.useMyNumber}
+                              </button>
+                            )}
+                          </>
+                        )}
                       </div>
                     )}
                     {payChannels.length > 0 && !promptPay && (
@@ -654,24 +676,34 @@ function CheckoutPage() {
                   </div>
                   {feeStatus === "pending" && <p className="mt-3 text-xs text-muted-foreground">{t.delivery.pendingNote}</p>}
                 </section>
-                <PaymentPolicy />
-                <MoneyTimeline />
+                <details className="panel p-4 md:p-5">
+                  <summary className="cursor-pointer text-sm font-semibold text-navy">{t.checkout.paymentInfo}</summary>
+                  <div className="mt-4 space-y-4">
+                    <PaymentPolicy />
+                    <MoneyTimeline />
+                  </div>
+                </details>
               </>
 
             {summary}
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-sand p-3 text-sm text-navy">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--gold-ink)]" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>{t.checkout.specsAgree}</span>
-            </label>
-            {err("specs")}
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-sand p-3 text-sm text-navy">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--gold-ink)]" checked={policiesAccepted} onChange={(e) => setPoliciesAccepted(e.target.checked)} />
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-sm text-navy">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--gold-ink)]"
+                checked={agreed && policiesAccepted}
+                onChange={(e) => {
+                  setAgreed(e.target.checked);
+                  setPoliciesAccepted(e.target.checked);
+                  if (e.target.checked) setErrors((current) => ({ ...current, confirm: "" }));
+                }}
+                {...invalid("confirm")}
+              />
               <span>
-                {t.checkout.policiesAgree}{" "}
-                <Link to="/policies" className="font-semibold underline-offset-2 hover:underline">{t.checkout.policiesLink}</Link>
+                {t.checkout.confirmAll}{" "}
+                <Link to="/policies" className="font-semibold underline underline-offset-2">{t.checkout.policiesLink}</Link>
               </span>
             </label>
-            {err("policies")}
+            {err("confirm")}
             <button
               type="button"
               className="btn-base btn-gold btn-lg w-full"

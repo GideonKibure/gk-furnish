@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { StatusPill } from "@/components/brand/StatusPill";
 import { AccountShell } from "@/components/site/AccountShell";
 import { PaymentPolicy } from "@/components/site/PaymentPolicy";
-import { WalletPicker } from "@/components/site/WalletPicker";
+import { checkPayNumber, PayNumberField } from "@/components/site/PayNumberField";
 import { formatAmount, formatPrice } from "@/config/site";
 import { useAuthUser } from "@/hooks/use-auth";
 import { fill } from "@/i18n/fill";
@@ -15,7 +15,6 @@ import { useLang } from "@/i18n/LanguageProvider";
 import { statusLabel } from "@/i18n/status";
 import { getMyOrder } from "@/lib/account.functions";
 import { getCheckoutConfig, startOrderPayment } from "@/lib/checkout.functions";
-import { phoneMatchesWallet, type WalletId } from "@/lib/palmpesa";
 import { downloadInvoice, downloadReceipt, purposeLabel } from "@/lib/invoice";
 
 export const Route = createFileRoute("/account/orders/$number")({
@@ -36,7 +35,6 @@ function AccountOrderPage() {
   const { data: config } = useQuery({ queryKey: ["checkout-config"], queryFn: () => loadConfig(), staleTime: 5 * 60_000 });
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
   const [phone, setPhone] = useState("");
-  const [wallet, setWallet] = useState<WalletId>("mpesa");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -101,17 +99,14 @@ function AccountOrderPage() {
 
   async function pay(kind: "advance" | "full") {
     const num = phone.trim() || o.phone;
-    if (!/^[+\d\s()-]{7,20}$/.test(num)) {
-      toast.error(t.validation.phoneInvalid);
-      return;
-    }
-    if (!phoneMatchesWallet(num, wallet)) {
-      toast.error(t.checkout.walletMismatch);
+    const check = checkPayNumber(num);
+    if (!check.ok) {
+      toast.error(check.reason === "unknown" ? t.checkout.networkUnknown : t.validation.phoneInvalid);
       return;
     }
     setBusy(true);
     try {
-      const r = await start({ data: { orderNumber: o.order_number, kind, phone: num, wallet } });
+      const r = await start({ data: { orderNumber: o.order_number, kind, phone: num } });
       void nav({ to: "/pay/$paymentId", params: { paymentId: r.paymentId } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t.validation.failed);
@@ -284,12 +279,7 @@ function AccountOrderPage() {
             {o.delivery_fee_status === "pending" && <p className="mt-2 text-xs text-muted-foreground">{t.delivery.pendingNote}</p>}
             {o.balance > 0 && o.status !== "cancelled" && config?.onlinePayment && (
               <div className="mt-4 space-y-3 border-t border-border pt-4">
-                <div>
-                  <p className="mb-2 text-sm font-semibold text-navy">{t.checkout.walletTitle}</p>
-                  <WalletPicker value={wallet} onChange={setWallet} label={t.checkout.walletTitle} />
-                  <label className="field-label mt-3" htmlFor="o-pay-phone">{t.checkout.phone}</label>
-                  <input id="o-pay-phone" type="tel" className="field-input" placeholder={o.phone} value={phone} onChange={(e) => setPhone(e.target.value)} />
-                </div>
+                <PayNumberField id="o-pay-phone" value={phone} onChange={setPhone} placeholder={o.phone} />
                 {advanceLeft > 0 && (
                   <button type="button" className="btn-base btn-gold w-full" disabled={busy} onClick={() => void pay("advance")}>
                     {fill(t.pay.payAdvanceRest, { amount: formatPrice(advanceLeft) ?? "" })}

@@ -1,43 +1,70 @@
-import { WALLETS, type WalletId } from "@/lib/palmpesa";
-import { cn } from "@/lib/utils";
+import { CheckCircle2 } from "lucide-react";
+import type { InputHTMLAttributes } from "react";
+import { fill } from "@/i18n/fill";
+import { useLang } from "@/i18n/LanguageProvider";
+import { toPalmPhone, walletById, walletForPhone, type WalletId } from "@/lib/palmpesa";
 
-const TONE: Record<WalletId, string> = {
-  mpesa: "border-[#E60000] bg-[#FFF5F5]",
-  airtel: "border-[#ED1C24] bg-[#FFF1F1]",
-  yas: "border-[#F5B800] bg-[#FFF8E1]",
-  halopesa: "border-[#F58220] bg-[#FFF4EB]",
-};
+export type PayNumberCheck = { ok: true; wallet: WalletId; label: string } | { ok: false; reason: "invalid" | "unknown" };
 
-/** Four mobile-money choices. The PIN is entered on the phone, not on this page. */
-export function WalletPicker({
+/** A mobile money number and the network it belongs to. The customer never picks the network. */
+export function checkPayNumber(raw: string): PayNumberCheck {
+  if (!toPalmPhone(raw)) return { ok: false, reason: "invalid" };
+  const wallet = walletForPhone(raw);
+  const found = wallet ? walletById(wallet) : null;
+  if (!wallet || !found) return { ok: false, reason: "unknown" };
+  return { ok: true, wallet, label: found.label };
+}
+
+/** Phone input that shows which network the PIN prompt will come from. */
+export function PayNumberField({
+  id,
   value,
   onChange,
-  label,
+  error,
+  placeholder,
+  inputProps,
 }: {
-  value: WalletId | null;
-  onChange: (wallet: WalletId) => void;
-  label: string;
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string | null | undefined;
+  placeholder?: string | undefined;
+  inputProps?: InputHTMLAttributes<HTMLInputElement>;
 }) {
+  const { t } = useLang();
+  const check = checkPayNumber(value || placeholder || "");
   return (
-    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={label}>
-      {WALLETS.map((wallet) => {
-        const selected = value === wallet.id;
-        return (
-          <button
-            key={wallet.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(wallet.id)}
-            className={cn(
-              "rounded-lg border px-3 py-3 text-left text-sm font-semibold text-navy transition-colors",
-              selected ? TONE[wallet.id] : "border-input bg-white hover:border-navy/30",
-            )}
-          >
-            {wallet.label}
-          </button>
-        );
-      })}
+    <div>
+      <label className="field-label" htmlFor={id}>
+        {t.checkout.phone}
+      </label>
+      <input
+        id={id}
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        className="field-input"
+        placeholder={placeholder ?? "07XX XXX XXX"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={Boolean(error)}
+        aria-describedby={`${id}-note`}
+        {...inputProps}
+      />
+      <p id={`${id}-note`} className="mt-1.5 text-xs" aria-live="polite">
+        {error ? (
+          <span className="field-error !mt-0">{error}</span>
+        ) : check.ok ? (
+          <span className="inline-flex items-center gap-1 font-semibold text-success">
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            {fill(t.checkout.networkDetected, { network: check.label })}
+          </span>
+        ) : check.reason === "unknown" ? (
+          <span className="text-danger">{t.checkout.networkUnknown}</span>
+        ) : (
+          <span className="text-muted-foreground">{t.checkout.phoneHint}</span>
+        )}
+      </p>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/site/PageHeader";
-import { WalletPicker } from "@/components/site/WalletPicker";
+import { checkPayNumber, PayNumberField } from "@/components/site/PayNumberField";
 import { PaymentPolicy } from "@/components/site/PaymentPolicy";
 import { formatPrice, waLink } from "@/config/site";
 import { useAuthUser } from "@/hooks/use-auth";
@@ -14,7 +14,6 @@ import { useLang } from "@/i18n/LanguageProvider";
 import { trackEvent } from "@/lib/analytics";
 import { cancelCustomerPayment, getPaymentStatus, resendPaymentPrompt, startOrderPayment } from "@/lib/checkout.functions";
 import { completionHours, siteSettingsQuery } from "@/lib/site-content";
-import { phoneMatchesWallet, type WalletId } from "@/lib/palmpesa";
 import { formatPromptClock } from "@/lib/prompt-window";
 import { downloadInvoice, downloadReceipt, receiptText, type ReceiptData } from "@/lib/invoice";
 
@@ -40,7 +39,6 @@ function PayPage() {
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
-  const [wallet, setWallet] = useState<WalletId>("mpesa");
   const [showPhone, setShowPhone] = useState(false);
   const [waiting, setWaiting] = useState(true);
   const [clock, setClock] = useState(() => Date.now());
@@ -118,19 +116,15 @@ function PayPage() {
 
   async function payAgain(kind: "advance" | "full") {
     const number = phone.trim() || data?.order.phone || "";
-    if (!/^[+\d\s()-]{7,20}$/.test(number)) {
+    const check = checkPayNumber(number);
+    if (!check.ok) {
       setShowPhone(true);
-      toast.error(t.validation.phoneInvalid);
-      return;
-    }
-    if (!phoneMatchesWallet(number, wallet)) {
-      setShowPhone(true);
-      toast.error(t.checkout.walletMismatch);
+      toast.error(check.reason === "unknown" ? t.checkout.networkUnknown : t.validation.phoneInvalid);
       return;
     }
     setBusy(true);
     try {
-      const r = await start({ data: { paymentId, kind, phone: number, wallet } });
+      const r = await start({ data: { paymentId, kind, phone: number } });
       void nav({ to: "/pay/$paymentId", params: { paymentId: r.paymentId } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t.validation.failed);
@@ -335,18 +329,7 @@ function PayPage() {
             <div className="mt-8 border-t border-border/70 pt-6">
               {(showPhone || data.status !== "completed") && (
                 <div className="mb-4 max-w-md">
-                  <p className="mb-2 text-sm font-semibold text-navy">{t.checkout.walletTitle}</p>
-                  <WalletPicker value={wallet} onChange={setWallet} label={t.checkout.walletTitle} />
-                  <label className="field-label mt-4" htmlFor="pay-phone">{t.checkout.phone}</label>
-                  <input
-                    id="pay-phone"
-                    type="tel"
-                    inputMode="tel"
-                    className="field-input"
-                    placeholder={o.phone}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
+                  <PayNumberField id="pay-phone" value={phone} onChange={setPhone} placeholder={o.phone} />
                 </div>
               )}
               <div className="flex flex-wrap gap-3">

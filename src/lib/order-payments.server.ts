@@ -55,7 +55,8 @@ export async function startMobilePayment(
     customerName: string;
     email: string | null;
     balance: number;
-    wallet: import("@/lib/palmpesa").WalletId;
+    /** Worked out from the phone number when null. */
+    wallet: import("@/lib/palmpesa").WalletId | null;
   },
 ) {
   if (palmPaymentsSelected()) {

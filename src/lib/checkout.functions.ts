@@ -5,7 +5,7 @@ import { optionalSupabaseAuth } from "@/integrations/supabase/customer-auth";
 import { CheckoutInput } from "@/lib/checkout-input";
 import { chargeNow, existingOrderForRequest, orderAfterPromptFailure } from "@/lib/checkout-quote";
 import { composeOrderNotes, parseCatalogColor, parseOptionList, selectedOptionPrice } from "@/lib/order-options";
-import { walletById } from "@/lib/palmpesa";
+import { resolveWallet, walletById } from "@/lib/palmpesa";
 import { advanceAmount, advanceSettingsFrom, advanceTierFor, balanceDue } from "@/lib/payment-policy";
 import { policyAcceptanceStamp, policySettingsFrom } from "@/lib/policy";
 
@@ -323,7 +323,9 @@ export const createCheckout = createServerFn({ method: "POST" })
     const { palmPaymentsSelected } = await import("@/lib/order-payments.server");
     const { snippeReconcileEnabled } = await import("@/lib/snippe-decision");
     const promptReady = palmPaymentsSelected() || snippeReconcileEnabled(process.env);
-    if (data.payment_method === "mobile" && data.wallet && promptReady) {
+    // The network comes from the number; customers no longer choose it.
+    const wallet = resolveWallet(paymentPhone, data.wallet);
+    if (data.payment_method === "mobile" && promptReady) {
       try {
         const { startMobilePayment } = await import("@/lib/order-payments.server");
         const purpose = data.payment_choice === "full" ? "full" : "advance";
@@ -336,7 +338,7 @@ export const createCheckout = createServerFn({ method: "POST" })
           phone: paymentPhone,
           customerName: data.customer_name,
           email: baseOrder.email,
-          wallet: data.wallet,
+          wallet,
         });
       } catch (err) {
         const failed = orderAfterPromptFailure(
@@ -570,7 +572,7 @@ export const startOrderPayment = createServerFn({ method: "POST" })
         orderNumber: z.string().trim().max(40).optional(),
         trackingToken: z.string().uuid().optional(),
         kind: z.enum(["advance", "full"]),
-        wallet: z.enum(["mpesa", "airtel", "yas", "halopesa"]),
+        wallet: z.enum(["mpesa", "airtel", "yas", "halopesa"]).optional(),
         phone,
       })
       .refine((d) => d.paymentId || d.orderNumber || d.trackingToken, "Order not found")
@@ -646,7 +648,7 @@ export const startOrderPayment = createServerFn({ method: "POST" })
       phone: data.phone,
       customerName: order.customer_name,
       email: order.email,
-      wallet: data.wallet,
+      wallet: resolveWallet(data.phone, data.wallet),
     });
     return { paymentId };
   });

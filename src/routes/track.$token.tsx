@@ -18,11 +18,10 @@ import { EmptyState } from "@/components/brand/EmptyState";
 import { StatusPill } from "@/components/brand/StatusPill";
 import { MoneyTimeline } from "@/components/site/MoneyTimeline";
 import { PayInstructions } from "@/components/site/PayInstructions";
-import { WalletPicker } from "@/components/site/WalletPicker";
+import { checkPayNumber, PayNumberField } from "@/components/site/PayNumberField";
 import { RequestDetails } from "@/components/site/RequestDetails";
 import { formatAmount, telLink, waLink } from "@/config/site";
 import { getCheckoutConfig, startOrderPayment, submitPaymentProof } from "@/lib/checkout.functions";
-import { phoneMatchesWallet, type WalletId } from "@/lib/palmpesa";
 import { DEFAULT_PAY_ACCOUNTS, DEFAULT_PAY_METHODS } from "@/lib/pay-accounts";
 import { fill } from "@/i18n/fill";
 import { useLang } from "@/i18n/LanguageProvider";
@@ -58,7 +57,6 @@ function OrderTracking({ order, token }: { order: TrackedOrder; token: string })
   const sendProof = useServerFn(submitPaymentProof);
   const startPay = useServerFn(startOrderPayment);
   const loadConfig = useServerFn(getCheckoutConfig);
-  const [wallet, setWallet] = useState<WalletId>("mpesa");
   const [payPhone, setPayPhone] = useState("");
   const { data: config } = useQuery({ queryKey: ["checkout-config"], queryFn: () => loadConfig(), staleTime: 5 * 60_000 });
   const [method, setMethod] = useState<"mpesa" | "airtel" | "bank">("mpesa");
@@ -143,8 +141,9 @@ function OrderTracking({ order, token }: { order: TrackedOrder; token: string })
                 className="mt-4 grid gap-3"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!phoneMatchesWallet(payPhone, wallet)) {
-                    toast.error(t.checkout.walletMismatch);
+                  const check = checkPayNumber(payPhone);
+                  if (!check.ok) {
+                    toast.error(check.reason === "unknown" ? t.checkout.networkUnknown : t.validation.phoneInvalid);
                     return;
                   }
                   setBusy(true);
@@ -153,7 +152,6 @@ function OrderTracking({ order, token }: { order: TrackedOrder; token: string })
                       trackingToken: token,
                       kind: order.paid < order.advanceRequired ? "advance" : "full",
                       phone: payPhone.trim(),
-                      wallet,
                     },
                   })
                     .then((r) => nav({ to: "/pay/$paymentId", params: { paymentId: r.paymentId } }))
@@ -162,9 +160,7 @@ function OrderTracking({ order, token }: { order: TrackedOrder; token: string })
                 }}
               >
                 <p className="text-sm font-semibold text-navy">{t.track.promptTitle}</p>
-                <WalletPicker value={wallet} onChange={setWallet} label={t.checkout.walletTitle} />
-                <label className="field-label" htmlFor="prompt-phone">{t.track.promptPhone}</label>
-                <input id="prompt-phone" type="tel" className="field-input" placeholder={order.phoneMasked} value={payPhone} onChange={(e) => setPayPhone(e.target.value)} />
+                <PayNumberField id="prompt-phone" value={payPhone} onChange={setPayPhone} placeholder={order.phoneMasked} />
                 <button type="submit" className="btn-base btn-gold" disabled={busy || due <= 0}>{t.track.sendPrompt}</button>
               </form>
             )}
