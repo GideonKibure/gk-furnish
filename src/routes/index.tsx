@@ -32,6 +32,7 @@ import { categoryImageSlot } from "@/lib/site-images";
 import { seo } from "@/lib/seo";
 import { CatalogueError, ShopPending } from "@/components/site/CatalogueState";
 import { cn } from "@/lib/utils";
+import { workshopPicks } from "@/lib/workshop-picks";
 import { responsiveImage } from "@/lib/image-size";
 
 export const Route = createFileRoute("/")({
@@ -81,7 +82,8 @@ function Home() {
   const heroSrc = image("home.hero", IMAGES.hero);
 
   const featured = products.filter((p) => p.is_featured).slice(0, 8);
-  const latest = products.slice(0, 4);
+  // One recent piece per category, rotating daily, so one busy category cannot fill the row.
+  const latest = workshopPicks(products, 4);
   const productName = new Map(products.map((p) => [p.id, localized(lang, p.name, p.name_sw)]));
   const whyIcons = [BadgeCheck, Ruler, Tag, Truck, ShieldCheck];
   const wa = `https://wa.me/${site.whatsappNumber}?text=${encodeURIComponent(t.whatsapp.general)}`;
