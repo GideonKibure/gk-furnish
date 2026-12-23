@@ -7,6 +7,31 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  vite: {
+    // Browser bundle only: the server bundle breaks when its chunks are regrouped.
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              // Fewer, larger files: each icon and small helper used to be its own request, and a phone
+              // on mobile data fetched ~90 of them before the first paint.
+              codeSplitting: {
+                groups: [
+                  {
+                    name: "icons",
+                    test: /node_modules[\\/]lucide-react/,
+                    entriesAware: true,
+                    entriesAwareMergeThreshold: 20_000,
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

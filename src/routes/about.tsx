@@ -1,3 +1,4 @@
+import { responsiveImage } from "@/lib/image-size";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { loadSession } from "@/lib/session";
@@ -60,7 +61,7 @@ function About() {
           <Reveal variant="right" delayMs={80}>
             <div className="overflow-hidden rounded-xl shadow-[var(--shadow-lift)]">
               <img
-                src={storyImage}
+                {...responsiveImage(storyImage, "(min-width: 768px) 50vw, 100vw")}
                 alt={a.storyTitle}
                 width={1200}
                 height={900}

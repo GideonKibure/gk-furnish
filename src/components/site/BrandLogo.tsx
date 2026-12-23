@@ -25,10 +25,10 @@ export function BrandLogo({
     <span className={cn("inline-flex min-w-0 items-center gap-2.5", className)}>
       <span className="logo-slot">
         <img
-          src="/brand/gk-furnish-logo.png"
+          src="/brand/gk-furnish-logo-240.webp"
           alt=""
-          width={812}
-          height={908}
+          width={215}
+          height={240}
           className={cn("logo-mark h-10 w-auto shrink-0 object-contain", markClassName)}
           decoding="async"
         />

@@ -6,7 +6,9 @@ import {
   palmTransactionId,
   phoneMatchesWallet,
   toPalmPhone,
+  UNKNOWN_NETWORK_MESSAGE,
   walletById,
+  walletForPhone,
   type PalmCallback,
   type WalletId,
 } from "@/lib/palmpesa";
@@ -143,14 +145,15 @@ export async function startPalmPayment(
     phone: string;
     customerName: string;
     email: string | null;
-    wallet: WalletId;
+    wallet: WalletId | null;
   },
 ) {
   const phone = toPalmPhone(input.phone);
-  const wallet = walletById(input.wallet);
-  if (!phone || !wallet) throw new Error("Enter a Tanzanian mobile money number, for example 07XXXXXXXX.");
+  if (!phone) throw new Error("Enter a Tanzanian mobile money number, for example 07XXXXXXXX.");
+  const wallet = walletById(input.wallet ?? walletForPhone(phone) ?? "");
+  if (!wallet) throw new Error(UNKNOWN_NETWORK_MESSAGE);
   if (!phoneMatchesWallet(phone, wallet.id)) {
-    throw new Error(`That number is not a ${wallet.label} number. Choose the wallet that matches this phone.`);
+    throw new Error(`That number is not a ${wallet.label} number.`);
   }
   const problem = assertPayableAmount(input.amount, input.balance);
   if (problem) throw new Error(problem);

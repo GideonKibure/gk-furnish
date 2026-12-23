@@ -12,6 +12,7 @@ import {
   phoneMatchesWallet,
   toPalmPhone,
   verifyPalmSignature,
+  resolveWallet,
   walletForPhone,
   type LocalPayment,
   type PalmCallback,
@@ -186,4 +187,17 @@ test("a signed callback matches the PalmPesa HMAC and rejects a stale one", asyn
   assert.equal(await verifyPalmSignature(body, timestamp, signature, secret, 1700000000 * 1000), true);
   assert.equal(await verifyPalmSignature(body, timestamp, signature, secret, 1700000000 * 1000 + 301_000), false);
   assert.equal(await verifyPalmSignature(body, timestamp, "sha256=dead", secret, 1700000000 * 1000), false);
+});
+
+test("the network comes from the number, so customers never pick it", () => {
+  assert.equal(walletForPhone("+255 754 123 456"), "mpesa");
+  assert.equal(walletForPhone("255784123456"), "airtel");
+  assert.equal(walletForPhone("0654123456"), "yas");
+  assert.equal(walletForPhone("0774123456"), "yas");
+  assert.equal(walletForPhone("0614123456"), "halopesa");
+  assert.equal(walletForPhone("0734123456"), null);
+  assert.equal(walletForPhone("12345"), null);
+  assert.equal(resolveWallet("0754123456"), "mpesa");
+  assert.equal(resolveWallet("0754123456", null), "mpesa");
+  assert.equal(resolveWallet("0754123456", "airtel"), "airtel");
 });

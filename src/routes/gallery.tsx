@@ -9,6 +9,7 @@ import { localized, useLang } from "@/i18n/LanguageProvider";
 import { pageSectionsQuery, sectionText } from "@/lib/site-content";
 import { seo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
+import { responsiveImage } from "@/lib/image-size";
 
 export const Route = createFileRoute("/gallery")({
   head: () =>
@@ -75,9 +76,10 @@ function Gallery() {
                 className="group relative block w-full overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
               >
                 <img
-                  src={x.url}
+                  {...responsiveImage(x.url, "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw")}
                   alt={captions[k]}
                   loading="lazy"
+                  decoding="async"
                   className={cn(
                     "w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105",
                     k % 3 === 0 ? "aspect-[3/4]" : "aspect-square",

@@ -1,3 +1,4 @@
+import { responsiveImage } from "@/lib/image-size";
 import type { ReactNode } from "react";
 import { Breadcrumbs, type Crumb } from "@/components/brand/Breadcrumbs";
 
@@ -34,7 +35,7 @@ export function PageHeader({
           <div className="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:gap-10">
             {text}
             <div className="overflow-hidden rounded-xl border border-border max-md:hidden">
-              <img src={image} alt="" className="aspect-[16/9] w-full object-cover" />
+              <img {...responsiveImage(image, "22rem", 800)} alt="" width={800} height={450} loading="lazy" decoding="async" className="aspect-[16/9] w-full object-cover" />
             </div>
           </div>
         ) : (

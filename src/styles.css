@@ -4,6 +4,24 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Outfit (variable, 400-700), self-hosted so first paint does not wait on Google Fonts. */
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/outfit-latin-ext-v15.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/outfit-latin-v15.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /*
  * GK Furnish design system.
  * Brand: Navy #14213D, Gold #FCA311, White, Light Grey #E5E5E5, Black.
@@ -170,6 +188,12 @@
     outline-offset: 2px;
   }
 
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-bottom: 5.5rem;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -192,6 +216,12 @@
   @media (min-width: 1024px) {
     padding-inline: 2rem;
   }
+}
+
+/* Off-screen blocks skip layout and paint until the visitor scrolls near them. */
+@utility defer-paint {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
 }
 
 @utility section-y {
@@ -340,8 +370,8 @@
 @utility icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 999px;
   color: var(--navy);
   transition: background-color 160ms ease;
@@ -973,6 +1003,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .reveal,
   .hero-slide,
   .hero-letter,
@@ -996,4 +1035,14 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Save data turns off motion the same way reduced-motion does. */
+html[data-save-data="on"] *,
+html[data-save-data="on"] *::before,
+html[data-save-data="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

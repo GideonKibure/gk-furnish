@@ -7,7 +7,7 @@
 export const WALLETS = [
   { id: "mpesa", label: "M-Pesa", prefixes: ["74", "75", "76"] },
   { id: "airtel", label: "Airtel Money", prefixes: ["68", "69", "78", "79"] },
-  { id: "yas", label: "Yas (Tigo Pesa)", prefixes: ["65", "67", "71"] },
+  { id: "yas", label: "Mixx by Yas (Tigo Pesa)", prefixes: ["65", "67", "71", "77"] },
   { id: "halopesa", label: "HaloPesa", prefixes: ["61", "62"] },
 ] as const;
 
@@ -23,6 +23,15 @@ export function walletForPhone(raw: string): WalletId | null {
   if (!phone) return null;
   const prefix = phone.slice(3, 5);
   return WALLETS.find((wallet) => (wallet.prefixes as readonly string[]).includes(prefix))?.id ?? null;
+}
+
+/** Shown to customers when a number's network cannot be told from its prefix. */
+export const UNKNOWN_NETWORK_MESSAGE =
+  "We could not tell the mobile money network for this number. Use an M-Pesa, Airtel Money, Mixx by Yas or HaloPesa number.";
+
+/** The wallet the customer chose, or the one their number belongs to. */
+export function resolveWallet(raw: string, chosen?: WalletId | null): WalletId | null {
+  return chosen ?? walletForPhone(raw);
 }
 
 export function phoneMatchesWallet(raw: string, wallet: WalletId) {
