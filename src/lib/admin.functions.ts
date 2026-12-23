@@ -1,3 +1,4 @@
+import { UPLOAD_CACHE_SECONDS } from "@/lib/image-size";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { formatAmount } from "@/config/site";
@@ -405,7 +406,7 @@ async function uploadProductStorage(
   const bytes = Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
   const { error: upErr } = await supabaseAdmin.storage
     .from("product-images")
-    .upload(path, bytes, { contentType: file.type, upsert: true });
+    .upload(path, bytes, { contentType: file.type, upsert: true, cacheControl: UPLOAD_CACHE_SECONDS });
   if (upErr) throw new Error(`Image upload failed: ${upErr.message}`);
   const { data: pub } = supabaseAdmin.storage.from("product-images").getPublicUrl(path);
   return { path, url: pub.publicUrl };

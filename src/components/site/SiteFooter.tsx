@@ -30,7 +30,7 @@ export function SiteFooter() {
   const wa = `https://wa.me/${site.whatsappNumber}?text=${encodeURIComponent(t.whatsapp.general)}`;
 
   return (
-    <footer className="bg-navy text-white">
+    <footer className="defer-paint bg-navy text-white">
       <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <div>

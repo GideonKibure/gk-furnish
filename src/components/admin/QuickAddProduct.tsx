@@ -1,3 +1,4 @@
+import { UPLOAD_CACHE_SECONDS } from "@/lib/image-size";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -66,11 +67,13 @@ export function QuickAddProduct({
             .from("product-images")
             .uploadToSignedUrl(signed.full.path, signed.full.token, compressed.full, {
               contentType: "image/webp",
+              cacheControl: UPLOAD_CACHE_SECONDS,
             }),
           supabase.storage
             .from("product-images")
             .uploadToSignedUrl(signed.card.path, signed.card.token, compressed.card, {
               contentType: "image/webp",
+              cacheControl: UPLOAD_CACHE_SECONDS,
             }),
         ]);
         if (fullUp.error || cardUp.error)

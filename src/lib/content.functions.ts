@@ -1,3 +1,4 @@
+import { UPLOAD_CACHE_SECONDS } from "@/lib/image-size";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdmin } from "@/integrations/supabase/admin-auth";
@@ -231,7 +232,7 @@ async function uploadSiteFile(supabaseAdmin: SupabaseAdmin, file: z.infer<typeof
   const bytes = Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
   const { error } = await supabaseAdmin.storage
     .from("product-images")
-    .upload(path, bytes, { contentType: file.type, upsert: true });
+    .upload(path, bytes, { contentType: file.type, upsert: true, cacheControl: UPLOAD_CACHE_SECONDS });
   if (error) throw new Error(`Image upload failed: ${error.message}`);
   return supabaseAdmin.storage.from("product-images").getPublicUrl(path).data.publicUrl;
 }

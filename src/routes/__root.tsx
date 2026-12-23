@@ -39,6 +39,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 const googleVerification = import.meta.env["VITE_GOOGLE_SITE_VERIFICATION"];
+// Photos and catalogue data come from Supabase: open that connection while the page is still loading.
+const supabaseOrigin = (() => {
+  try {
+    return new URL(String(import.meta.env["VITE_SUPABASE_URL"] ?? "")).origin;
+  } catch {
+    return null;
+  }
+})();
 const ORGANIZATION_LD = JSON.stringify({
   "@context": "https://schema.org",
   "@graph": [
@@ -92,6 +100,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "preload", href: "/fonts/outfit-latin-v15.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+      ...(supabaseOrigin
+        ? [
+            { rel: "preconnect", href: supabaseOrigin },
+            { rel: "preconnect", href: supabaseOrigin, crossOrigin: "anonymous" as const },
+          ]
+        : []),
       { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
       { rel: "icon", href: "/favicon-48.png", type: "image/png", sizes: "48x48" },
       { rel: "icon", href: "/favicon-192.png", type: "image/png", sizes: "192x192" },

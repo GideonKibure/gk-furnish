@@ -218,6 +218,12 @@
   }
 }
 
+/* Off-screen blocks skip layout and paint until the visitor scrolls near them. */
+@utility defer-paint {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
 @utility section-y {
   padding-block: 2.5rem;
 

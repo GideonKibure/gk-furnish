@@ -32,6 +32,7 @@ import { categoryImageSlot } from "@/lib/site-images";
 import { seo } from "@/lib/seo";
 import { CatalogueError, ShopPending } from "@/components/site/CatalogueState";
 import { cn } from "@/lib/utils";
+import { responsiveImage } from "@/lib/image-size";
 
 export const Route = createFileRoute("/")({
   head: () =>
@@ -58,6 +59,8 @@ export const Route = createFileRoute("/")({
   pendingComponent: ShopPending,
   errorComponent: CatalogueError,
 });
+
+const HERO_SIZES = "(min-width: 768px) 45vw, 100vw";
 
 const PROCESS_ICONS = [MessageCircle, Handshake, Layers, Hammer, Paintbrush, BadgeCheck, Truck] as const;
 
@@ -110,7 +113,7 @@ function Home() {
             {heroSrc && (
               <div className="relative h-36 sm:h-48 md:h-auto md:min-h-72">
                 <img
-                  src={heroSrc}
+                  {...responsiveImage(heroSrc, HERO_SIZES)}
                   alt={t.home2.heroAlt}
                   width={1600}
                   height={1000}
@@ -184,7 +187,7 @@ function Home() {
 
       {/* Featured */}
       {featured.length > 0 && (
-        <section className="bg-sand">
+        <section className="defer-paint bg-sand">
           <div className="container-page section-y">
             <SectionTitle
               title={t.home2.featuredTitle}
@@ -201,7 +204,7 @@ function Home() {
       )}
 
       {/* Why choose us */}
-      <section className="container-page section-y">
+      <section className="defer-paint container-page section-y">
         <SectionTitle eyebrow={t.home.whyEyebrow} title={t.home2.whyTitle} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {t.home2.whyItems.map((item, i) => {
@@ -219,7 +222,7 @@ function Home() {
         </div>
       </section>
 
-      <section className="bg-navy text-white">
+      <section className="defer-paint bg-navy text-white">
         <div className="container-page section-y">
           <h2 className="section-title !text-white">{t.process.title}</h2>
           <ol className="mt-6 flex gap-3 overflow-x-auto pb-2">
@@ -241,7 +244,7 @@ function Home() {
       </section>
 
       {services.length > 0 && (
-        <section className="container-page section-y">
+        <section className="defer-paint container-page section-y">
           <SectionTitle title={t.home2.servicesTitle} />
           <p className="-mt-3 mb-5 max-w-2xl text-sm text-muted-foreground">{t.home2.servicesSubtitle}</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -272,7 +275,7 @@ function Home() {
 
       {/* Testimonials: only approved, verified-buyer reviews */}
       {reviews.length > 0 && (
-        <section className="container-page section-y">
+        <section className="defer-paint container-page section-y">
           <SectionTitle title={t.home2.testimonialsTitle} />
           <div className="grid gap-4 md:grid-cols-3">
             {reviews.slice(0, 3).map((r) => (
@@ -291,7 +294,7 @@ function Home() {
       )}
 
       {/* Custom order banner */}
-      <section className={cn("container-page", reviews.length ? "pb-10 md:pb-16" : "section-y")}>
+      <section className={cn("defer-paint", "container-page", reviews.length ? "pb-10 md:pb-16" : "section-y")}>
         <div className={cn("grid overflow-hidden rounded-2xl bg-gold", customImage && "md:grid-cols-2")}>
           <div className="flex flex-col justify-center p-6 sm:p-8 md:p-12">
             <h2 className="display-lg text-navy">{customTitle}</h2>
@@ -303,7 +306,7 @@ function Home() {
           </div>
           {customImage && (
             <div className="relative min-h-[14rem] md:min-h-full">
-              <img src={customImage} alt={customTitle} width={1200} height={800} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+              <img {...responsiveImage(customImage, "(min-width: 768px) 50vw, 100vw")} alt={customTitle} width={1200} height={800} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
             </div>
           )}
         </div>
@@ -311,7 +314,7 @@ function Home() {
 
       {/* New arrivals */}
       {latest.length > 0 && (
-        <section className="bg-sand">
+        <section className="defer-paint bg-sand">
           <div className="container-page section-y">
             <SectionTitle
               title={t.home2.latestTitle}
@@ -331,7 +334,7 @@ function Home() {
         </section>
       )}
 
-      <section className="container-page section-y">
+      <section className="defer-paint container-page section-y">
         <SectionTitle title={t.home2.proofTitle} />
         <p className="text-base font-semibold text-navy">{site.location}</p>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -346,7 +349,7 @@ function Home() {
             {gallery.slice(0, 8).map((g) => (
               <Link key={g.id} to="/gallery" className="block w-36 shrink-0 overflow-hidden rounded-xl border border-border">
                 <img
-                  src={g.url}
+                  {...responsiveImage(g.url, "144px", 400)}
                   alt={localized(lang, g.caption, g.caption_sw)}
                   width={320}
                   height={320}
@@ -361,7 +364,7 @@ function Home() {
       </section>
 
       {/* Contact strip */}
-      <section className="border-t border-border bg-sand">
+      <section className="defer-paint border-t border-border bg-sand">
         <div className="container-page flex flex-col gap-4 py-8 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="section-title">{t.home2.contactTitle}</h2>

@@ -1,3 +1,4 @@
+import { responsiveImage } from "@/lib/image-size";
 import { useState } from "react";
 import { useLang } from "@/i18n/LanguageProvider";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ export function ServiceMedia({
   }
   return (
     <img
-      src={url}
+      {...responsiveImage(url, "(min-width: 768px) 33vw, 100vw")}
       alt={alt}
       className={className}
       width={960}

@@ -1,3 +1,4 @@
+import { UPLOAD_CACHE_SECONDS } from "@/lib/image-size";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Archive, ArchiveRestore, Copy, Download, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -615,8 +616,8 @@ function AdminProductsPage() {
           const compressed = await compressProductPhoto(a.file);
           const signed = await signPhoto({ data: { ext: "webp" } });
           const [fullUp, cardUp] = await Promise.all([
-            supabase.storage.from("product-images").uploadToSignedUrl(signed.full.path, signed.full.token, compressed.full, { contentType: "image/webp" }),
-            supabase.storage.from("product-images").uploadToSignedUrl(signed.card.path, signed.card.token, compressed.card, { contentType: "image/webp" }),
+            supabase.storage.from("product-images").uploadToSignedUrl(signed.full.path, signed.full.token, compressed.full, { contentType: "image/webp", cacheControl: UPLOAD_CACHE_SECONDS }),
+            supabase.storage.from("product-images").uploadToSignedUrl(signed.card.path, signed.card.token, compressed.card, { contentType: "image/webp", cacheControl: UPLOAD_CACHE_SECONDS }),
           ]);
           if (fullUp.error || cardUp.error) throw new Error(fullUp.error?.message ?? cardUp.error?.message ?? "Photo upload failed");
           angle_urls.push({ slot, url: signed.publicUrl });
@@ -641,7 +642,7 @@ function AdminProductsPage() {
         const signed = await signVideo({ data: { ext } });
         const { error: upErr } = await supabase.storage
           .from("product-images")
-          .uploadToSignedUrl(signed.path, signed.token, video.file, { contentType: video.file.type });
+          .uploadToSignedUrl(signed.path, signed.token, video.file, { contentType: video.file.type, cacheControl: UPLOAD_CACHE_SECONDS });
         if (upErr) throw new Error(upErr.message);
         video_url = signed.publicUrl;
       }

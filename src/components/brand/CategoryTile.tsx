@@ -1,3 +1,4 @@
+import { responsiveImage } from "@/lib/image-size";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ export function CategoryTile({
       <span className="block aspect-[4/3] overflow-hidden rounded-xl border border-border bg-sand">
         {image ? (
           <img
-            src={image}
+            {...responsiveImage(image, "(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw", 400)}
             alt={label}
             width={480}
             height={360}
