@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { formatAmount } from "@/config/site";
+import { formatAmount, SITE } from "@/config/site";
 import { optionalSupabaseAuth } from "@/integrations/supabase/customer-auth";
 import { CheckoutInput } from "@/lib/checkout-input";
 import { chargeNow, existingOrderForRequest, orderAfterPromptFailure } from "@/lib/checkout-quote";
@@ -353,7 +353,7 @@ export const createCheckout = createServerFn({ method: "POST" })
       : data.payment_method === "bank"
         ? "bank"
         : "mobile money";
-    const { sendCustomerEmail, orderTrackingLink } = await import("@/lib/mailjet.server");
+    const { sendAdminNotification, sendCustomerEmail, orderTrackingLink } = await import("@/lib/mailjet.server");
     const who = data.customer_name.trim().split(/\s+/)[0];
     await sendCustomerEmail({
       email: baseOrder.email,
@@ -400,6 +400,26 @@ export const createCheckout = createServerFn({ method: "POST" })
         link: "/admin/orders",
         entity: "order",
         entityId: order.id,
+      }),
+      sendAdminNotification({
+        subject: `New order ${order.order_number}`,
+        headline: "A customer placed an order",
+        paragraphs: [`Order ${order.order_number} was placed through the storefront.`],
+        facts: [
+          { label: "Customer", value: data.customer_name },
+          { label: "Phone", value: data.phone },
+          { label: "Email", value: baseOrder.email || "Not provided" },
+          {
+            label: "Items",
+            value: lines.map((line) => `${line.product.name} × ${line.quantity}`).join(", "),
+          },
+          { label: "Total", value: formatAmount(total) },
+          { label: "Due now", value: formatAmount(dueNow) },
+          { label: "Payment method", value: data.payment_method },
+          { label: "Delivery", value: deliveryLocation },
+        ],
+        link: `${SITE.url}/admin/orders`,
+        linkLabel: "View orders",
       }),
     ]);
 
@@ -727,5 +747,21 @@ export const submitPaymentProof = createServerFn({ method: "POST" })
       throw new Error(insertError.message);
     }
     await supabaseAdmin.from("orders").update({ payment_status: "pending" }).eq("id", order.id);
+    const { sendAdminNotification } = await import("@/lib/mailjet.server");
+    await sendAdminNotification({
+      subject: `Payment proof submitted for order ${order.order_number}`,
+      headline: "A customer submitted payment proof",
+      paragraphs: [
+        `The customer reported paying for order ${order.order_number}. This payment is not confirmed until it is reviewed.`,
+      ],
+      facts: [
+        { label: "Customer phone", value: order.phone },
+        { label: "Amount claimed", value: formatAmount(data.amount) },
+        { label: "Payment method", value: methodLabel },
+        { label: "Sender name", value: data.senderName },
+      ],
+      link: `${SITE.url}/admin/payments`,
+      linkLabel: "Review payment proof",
+    });
     return { ok: true as const };
   });

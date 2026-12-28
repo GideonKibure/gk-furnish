@@ -172,6 +172,66 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
   }
 }
 
+type AdminNotification = {
+  subject: string;
+  headline: string;
+  paragraphs: string[];
+  facts?: { label: string; value: string }[];
+  link?: string | null;
+  linkLabel?: string;
+};
+
+/** Send an operational alert to the site admin without making the business action depend on email. */
+export async function sendAdminNotification(input: AdminNotification) {
+  const paragraphs = input.paragraphs.map((line) => line.trim()).filter(Boolean);
+  const facts = (input.facts ?? []).filter((fact) => fact.label.trim() && fact.value.trim());
+  const link = input.link?.trim() ?? "";
+  const linkLabel = input.linkLabel?.trim() || "Open admin";
+  const text = [
+    input.headline,
+    "",
+    ...paragraphs,
+    "",
+    ...facts.map((fact) => `${fact.label}: ${fact.value}`),
+    link ? `${linkLabel}: ${link}` : "",
+    "",
+    SITE.name,
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+  const paragraphHtml = paragraphs
+    .map((line) => `<p style="margin:0 0 14px;line-height:1.55;">${escapeHtml(line)}</p>`)
+    .join("");
+  const factsHtml = facts
+    .map(
+      (fact) =>
+        `<p style="margin:0 0 8px;"><strong>${escapeHtml(fact.label)}:</strong> ${escapeHtml(fact.value)}</p>`,
+    )
+    .join("");
+  const linkHtml = link
+    ? `<p style="margin:20px 0 0;"><a href="${escapeHtml(link)}" style="color:#14213D;font-weight:700;">${escapeHtml(linkLabel)}</a></p>`
+    : "";
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:24px;background:#F4F5F7;font-family:Arial,Helvetica,sans-serif;color:#14213D;">
+  <div style="max-width:560px;margin:0 auto;padding:28px;background:#fff;border-radius:12px;">
+    <p style="margin:0 0 8px;color:#6B7280;">${escapeHtml(SITE.name)} admin alert</p>
+    <h1 style="margin:0 0 20px;font-size:24px;">${escapeHtml(input.headline)}</h1>
+    ${paragraphHtml}
+    <div style="margin-top:20px;padding:16px;background:#F8F5EE;border-radius:10px;">${factsHtml}</div>
+    ${linkHtml}
+  </div>
+</body></html>`;
+
+  return sendMail({
+    to: "gideonkibure@gmail.com",
+    name: "GK Furnish admin",
+    subject: input.subject,
+    text,
+    html,
+  });
+}
+
 export async function sendCustomerEmail(input: CustomerEmail) {
   const email = input.email?.trim() ?? "";
   if (!email) return false;
