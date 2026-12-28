@@ -1,9 +1,8 @@
-import { UPLOAD_CACHE_SECONDS } from "@/lib/image-size";
+import { uploadProductPhoto } from "@/lib/product-photo-upload";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { btn } from "@/components/admin/admin-ui";
-import { supabase } from "@/integrations/supabase/client";
 import { signProductPhotoUpload, upsertAdminProduct } from "@/lib/admin.functions";
 import {
   clearProductDraft,
@@ -59,26 +58,8 @@ export function QuickAddProduct({
     try {
       const angle_urls: { slot: number; url: string }[] = [];
       if (file) {
-        const { compressProductPhoto } = await import("@/lib/compress-photo");
-        const compressed = await compressProductPhoto(file);
-        const signed = await signPhoto({ data: { ext: "webp" } });
-        const [fullUp, cardUp] = await Promise.all([
-          supabase.storage
-            .from("product-images")
-            .uploadToSignedUrl(signed.full.path, signed.full.token, compressed.full, {
-              contentType: "image/webp",
-              cacheControl: UPLOAD_CACHE_SECONDS,
-            }),
-          supabase.storage
-            .from("product-images")
-            .uploadToSignedUrl(signed.card.path, signed.card.token, compressed.card, {
-              contentType: "image/webp",
-              cacheControl: UPLOAD_CACHE_SECONDS,
-            }),
-        ]);
-        if (fullUp.error || cardUp.error)
-          throw new Error(fullUp.error?.message ?? cardUp.error?.message ?? "Photo upload failed");
-        angle_urls.push({ slot: 0, url: signed.publicUrl });
+        const url = await uploadProductPhoto(file, () => signPhoto({ data: { ext: "webp" } }));
+        angle_urls.push({ slot: 0, url });
       }
       await save({ data: { ...payload.data, ...(angle_urls.length ? { angle_urls } : {}) } });
       clearProductDraft();

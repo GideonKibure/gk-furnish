@@ -224,7 +224,14 @@ const SiteImageFile = z.object({
   name: z.string().max(200),
   type: z.enum(["image/jpeg", "image/png", "image/webp"]),
   base64: z.string().min(1).max(7_000_000),
+  /** The same photo without the logo, kept in storage but never shown on the site. */
+  clean_base64: z.string().min(1).max(7_000_000).optional(),
 });
+
+/** Where the logo-free copy of a stored site image lives. */
+function cleanCopyPath(path: string) {
+  return path.replace(/\.[a-z0-9]+$/i, "-clean.webp");
+}
 
 async function uploadSiteFile(supabaseAdmin: SupabaseAdmin, file: z.infer<typeof SiteImageFile>) {
   const ext = file.type.split("/")[1];
@@ -234,11 +241,18 @@ async function uploadSiteFile(supabaseAdmin: SupabaseAdmin, file: z.infer<typeof
     .from("product-images")
     .upload(path, bytes, { contentType: file.type, upsert: true, cacheControl: UPLOAD_CACHE_SECONDS });
   if (error) throw new Error(`Image upload failed: ${error.message}`);
+  if (file.clean_base64) {
+    const clean = Uint8Array.from(atob(file.clean_base64), (c) => c.charCodeAt(0));
+    await supabaseAdmin.storage
+      .from("product-images")
+      .upload(cleanCopyPath(path), clean, { contentType: "image/webp", upsert: true, cacheControl: UPLOAD_CACHE_SECONDS });
+  }
   return supabaseAdmin.storage.from("product-images").getPublicUrl(path).data.publicUrl;
 }
 
 async function removeSiteFiles(supabaseAdmin: SupabaseAdmin, urls: (string | null | undefined)[]) {
   const paths = urls.map(siteImageStoragePath).filter((p): p is string => Boolean(p));
+  paths.push(...paths.map(cleanCopyPath));
   if (paths.length) await supabaseAdmin.storage.from("product-images").remove(paths);
 }
 

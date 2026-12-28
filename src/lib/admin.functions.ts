@@ -611,17 +611,21 @@ export const signProductPhotoUpload = createServerFn({ method: "POST" })
     const id = crypto.randomUUID();
     const fullPath = `${id}.${data.ext}`;
     const cardPath = `${id}-w800.${data.ext}`;
-    const [full, card] = await Promise.all([
+    // Shop copies carry the GK Furnish logo; this one keeps the photo without it.
+    const cleanPath = `${id}-clean.${data.ext}`;
+    const [full, card, clean] = await Promise.all([
       supabaseAdmin.storage.from("product-images").createSignedUploadUrl(fullPath),
       supabaseAdmin.storage.from("product-images").createSignedUploadUrl(cardPath),
+      supabaseAdmin.storage.from("product-images").createSignedUploadUrl(cleanPath),
     ]);
-    if (full.error || !full.data || card.error || !card.data) {
-      throw new Error(full.error?.message ?? card.error?.message ?? "Could not prepare the photo upload");
+    if (full.error || !full.data || card.error || !card.data || clean.error || !clean.data) {
+      throw new Error(full.error?.message ?? card.error?.message ?? clean.error?.message ?? "Could not prepare the photo upload");
     }
     const { data: pub } = supabaseAdmin.storage.from("product-images").getPublicUrl(fullPath);
     return {
       full: { path: fullPath, token: full.data.token },
       card: { path: cardPath, token: card.data.token },
+      clean: { path: cleanPath, token: clean.data.token },
       publicUrl: pub.publicUrl,
     };
   });

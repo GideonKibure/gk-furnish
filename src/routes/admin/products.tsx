@@ -1,3 +1,4 @@
+import { uploadProductPhoto } from "@/lib/product-photo-upload";
 import { UPLOAD_CACHE_SECONDS } from "@/lib/image-size";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -598,6 +599,8 @@ function AdminProductsPage() {
     const features = [...featureRows.map((s) => s.trim()).filter(Boolean), ...encodeOptionPrices(optionPrices)];
     const colors = colorRows.map((color) => color.stored);
 
+    // Busy from the start: adding the logo to a video can take a minute.
+    setBusy(true);
     try {
       const discount = numberOrNull(fd.get("discount_percent"));
       if (discount != null && (discount < 1 || discount > 90)) throw new Error("Discount must be between 1 and 90%");
@@ -612,21 +615,12 @@ function AdminProductsPage() {
         const a = angles[slot];
         if (!a?.file) continue;
         try {
-          const { compressProductPhoto } = await import("@/lib/compress-photo");
-          const compressed = await compressProductPhoto(a.file);
-          const signed = await signPhoto({ data: { ext: "webp" } });
-          const [fullUp, cardUp] = await Promise.all([
-            supabase.storage.from("product-images").uploadToSignedUrl(signed.full.path, signed.full.token, compressed.full, { contentType: "image/webp", cacheControl: UPLOAD_CACHE_SECONDS }),
-            supabase.storage.from("product-images").uploadToSignedUrl(signed.card.path, signed.card.token, compressed.card, { contentType: "image/webp", cacheControl: UPLOAD_CACHE_SECONDS }),
-          ]);
-          if (fullUp.error || cardUp.error) throw new Error(fullUp.error?.message ?? cardUp.error?.message ?? "Photo upload failed");
-          angle_urls.push({ slot, url: signed.publicUrl });
+          // Shop copies get the GK Furnish logo. No unmarked fallback, so every shown photo has it.
+          const url = await uploadProductPhoto(a.file, () => signPhoto({ data: { ext: "webp" } }));
+          angle_urls.push({ slot, url });
         } catch (err) {
-          const fallback = await fileToUpload(a.file).catch(() => null);
-          if (!fallback) {
-            throw new Error(err instanceof Error ? err.message : "The photo was not uploaded. Choose it again.");
-          }
-          angle_uploads.push({ slot, file: fallback });
+          const reason = err instanceof Error && err.message ? ` (${err.message})` : "";
+          throw new Error(`Photo ${slot + 1} could not be prepared with the logo${reason}. Use a JPG, PNG or WebP photo.`);
         }
       }
       const clear_angle_slots = angles
@@ -635,19 +629,31 @@ function AdminProductsPage() {
 
       let video_url = "";
       if (video.file) {
-        if (!["video/mp4", "video/webm"].includes(video.file.type) || video.file.size > 20_000_000) {
-          throw new Error("Use an MP4 or WebM video under 20MB");
+        if (!["video/mp4", "video/webm"].includes(video.file.type) || video.file.size > 60_000_000) {
+          throw new Error("Use an MP4 or WebM video under 60MB");
         }
-        const ext = video.file.type === "video/webm" ? "webm" : "mp4";
-        const signed = await signVideo({ data: { ext } });
+        // Burn the GK Furnish logo into the video before it is stored. Runs in this browser.
+        const progress = toast.loading("Adding the GK Furnish logo to the video…");
+        let marked: File;
+        try {
+          const { watermarkVideo } = await import("@/lib/video-watermark");
+          marked = await watermarkVideo(video.file, (ratio) =>
+            toast.loading(`Adding the GK Furnish logo to the video… ${Math.round(ratio * 100)}%`, { id: progress }),
+          );
+        } catch (err) {
+          toast.dismiss(progress);
+          throw new Error(err instanceof Error ? err.message : "The video could not be prepared with the logo.");
+        }
+        toast.dismiss(progress);
+        if (marked.size > 20_000_000) throw new Error("The video is still over 20MB with the logo. Use a shorter clip.");
+        const signed = await signVideo({ data: { ext: "mp4" } });
         const { error: upErr } = await supabase.storage
           .from("product-images")
-          .uploadToSignedUrl(signed.path, signed.token, video.file, { contentType: video.file.type, cacheControl: UPLOAD_CACHE_SECONDS });
+          .uploadToSignedUrl(signed.path, signed.token, marked, { contentType: "video/mp4", cacheControl: UPLOAD_CACHE_SECONDS });
         if (upErr) throw new Error(upErr.message);
         video_url = signed.publicUrl;
       }
 
-      setBusy(true);
       const saved = await save({
         data: {
           extended: {
@@ -1302,7 +1308,7 @@ function AdminProductsPage() {
             <div className="md:col-span-2">
               <label className="field-label">Product photos</label>
               <p className="mb-3 text-xs text-muted-foreground">
-                Add two photos and one video. Photos: JPG, PNG or WebP · max 5MB each.
+                Add two photos and one video. Photos: JPG, PNG or WebP · max 5MB each. The GK Furnish logo is added to every photo and video the shop shows.
               </p>
               <div className="grid gap-3 sm:grid-cols-3">
                 {PRODUCT_ANGLE_SLOTS.map((meta, slot) => {
@@ -1395,7 +1401,7 @@ function AdminProductsPage() {
                   <div className="space-y-2 p-3">
                     <div>
                       <p className="text-sm font-semibold text-navy">Product video</p>
-                      <p className="text-[0.7rem] text-muted-foreground">Loops when the product card is on screen. MP4 or WebM · max 20MB.</p>
+                      <p className="text-[0.7rem] text-muted-foreground">Loops when the product card is on screen. MP4 or WebM · max 60MB. The GK Furnish logo is added before upload (the first video takes longer while the tool loads).</p>
                     </div>
                     <label className="btn-base btn-outline-navy !h-9 w-full cursor-pointer text-xs">
                       {video.previewUrl ? "Replace" : "Upload"}

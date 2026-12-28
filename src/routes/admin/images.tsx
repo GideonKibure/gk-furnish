@@ -43,7 +43,7 @@ const GROUP_LABELS: Record<GalleryGroup, string> = {
   workshop: "Workshop",
 };
 
-type UploadFile = { name: string; type: (typeof IMG_TYPES)[number]; base64: string };
+type UploadFile = { name: string; type: (typeof IMG_TYPES)[number]; base64: string; clean_base64?: string };
 
 function toBase64(file: Blob) {
   return new Promise<string>((res, rej) => {
@@ -66,11 +66,15 @@ async function readImageFile(e: ChangeEvent<HTMLInputElement>): Promise<UploadFi
     toast.error("Image must be 5MB or smaller");
     return null;
   }
-  // Shrink big photos before upload so phones download a small WebP, not the camera original.
-  const photo = await compressSitePhoto(file);
-  const type = (photo.type || file.type) as UploadFile["type"];
-  const name = type === "image/webp" ? file.name.replace(/\.[^.]+$/, "") + ".webp" : file.name;
-  return { name, type, base64: await toBase64(photo) };
+  // A small WebP with the GK Furnish logo for the site, plus a clean copy kept in storage.
+  try {
+    const { marked, clean } = await compressSitePhoto(file);
+    const name = file.name.replace(/\.[^.]+$/, "") + ".webp";
+    return { name, type: "image/webp", base64: await toBase64(marked), clean_base64: await toBase64(clean) };
+  } catch {
+    toast.error("Could not add the logo to this photo. Try a JPG or PNG.");
+    return null;
+  }
 }
 
 type SlotView = { id: string; label: string; hint: string; fallback: string | null };
