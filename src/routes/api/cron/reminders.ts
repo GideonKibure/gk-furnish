@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refuseCronRequest } from "@/lib/cron-auth.server";
 
-/** Hourly reminders and unpaid auto-cancel. Safe to call twice. `?dryRun=1` changes nothing. */
+/**
+ * Reminders and unpaid auto-cancel. Vercel runs it once a day (Hobby limit); cron-job.org calls it hourly.
+ * Safe to call twice. `?dryRun=1` changes nothing.
+ */
 export const Route = createFileRoute("/api/cron/reminders")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const secret = process.env["CRON_SECRET"]?.trim();
-        if (!secret) return new Response("Server configuration error", { status: 500 });
-        const auth = request.headers.get("authorization") ?? "";
-        if (auth !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
+        const refused = refuseCronRequest(request);
+        if (refused) return refused;
         const dryRun = new URL(request.url).searchParams.get("dryRun") === "1";
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

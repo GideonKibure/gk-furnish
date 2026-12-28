@@ -44,6 +44,25 @@ Snippe calls a public URL. Your laptop is not public.
 2. Start the app with `pnpm dev`.
 3. Use a tunnel you trust, and set `SNIPPE_WEBHOOK_URL` to `https://<tunnel>/api/webhooks/snippe`. The server sends that URL when it creates a payment.
 4. A request with a bad signature is rejected. Do not log the raw webhook body.
-5. The backup check is `GET /api/cron/palmpesa`. If `CRON_SECRET` is set, send `Authorization: Bearer <that secret>`. Do not put the secret in a screenshot.
+5. The backup checks are `GET /api/cron/snippe` and `GET /api/cron/palmpesa`. Send `Authorization: Bearer <CRON_SECRET>`; without `CRON_SECRET` set they refuse to run. Do not put the secret in a screenshot.
 
 PalmPesa stays off unless `PAYMENT_MODE` is exactly `palmpesa`.
+
+## Scheduled jobs
+
+Vercel Hobby runs cron jobs at most once a day, so `vercel.json` runs each job daily (times are UTC, and Hobby may start a job any time within that hour):
+
+| Route | Vercel (daily) | cron-job.org | What it does |
+| --- | --- | --- | --- |
+| `/api/cron/snippe` | 03:00 | every 5 minutes | Asks Snippe about open payments whose webhook was missed; expires unconfirmed prompts |
+| `/api/cron/palmpesa` | 03:30 | every 5 minutes, only if `PAYMENT_MODE=palmpesa` | The same for PalmPesa (it also re-checks Snippe) |
+| `/api/cron/reminders` | 06:00 | hourly | Payment reminders and unpaid auto-cancel (does nothing until switched on in admin settings) |
+
+The pay, tracking, account and admin pages also check open payments whenever they are opened. Every job is safe to run twice: payments only change from `pending` once, stock release is claimed, and reminders are recorded in `reminder_sends`.
+
+Set up the frequent runs on [cron-job.org](https://cron-job.org) (free):
+
+1. Set `CRON_SECRET` in Vercel → Project → Settings → Environment Variables (Production) to a long random value, then redeploy. Without it every cron route answers 500.
+2. On cron-job.org create one job per row above: URL `https://gkfurnish.co.tz/api/cron/...`, method GET, and under Advanced add the header `Authorization` with the value `Bearer <CRON_SECRET>`.
+3. Turn on failure notifications. A 401 means the header is wrong; a 500 means `CRON_SECRET` is missing or the job failed (see Vercel logs).
+4. Admin → Health shows the last Snippe check and reminders run.

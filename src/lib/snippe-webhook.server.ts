@@ -95,7 +95,9 @@ export async function handleSnippeWebhook(request: Request): Promise<Response> {
             providerReference,
           });
         },
-        fail: (paymentId, status) => failPayment(supabaseAdmin, paymentId, status),
+        fail: async (paymentId, status) => {
+          await failPayment(supabaseAdmin, paymentId, status);
+        },
         review: (paymentId) =>
           markPaymentNeedsReview(
             supabaseAdmin,

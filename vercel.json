@@ -19,16 +19,16 @@
   ],
   "crons": [
     {
-      "path": "/api/cron/palmpesa",
-      "schedule": "*/5 * * * *"
+      "path": "/api/cron/snippe",
+      "schedule": "0 3 * * *"
     },
     {
-      "path": "/api/cron/snippe",
-      "schedule": "*/5 * * * *"
+      "path": "/api/cron/palmpesa",
+      "schedule": "30 3 * * *"
     },
     {
       "path": "/api/cron/reminders",
-      "schedule": "0 * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }

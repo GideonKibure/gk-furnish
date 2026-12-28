@@ -553,7 +553,13 @@ export async function cancelUnconfirmedPayment(
   return "cancelled";
 }
 
-export async function failPayment(supabaseAdmin: SupabaseAdmin, paymentId: string, status: "failed" | "expired", metadata?: unknown) {
+/** Returns true only for the call that moved the payment out of `pending`. */
+export async function failPayment(
+  supabaseAdmin: SupabaseAdmin,
+  paymentId: string,
+  status: "failed" | "expired",
+  metadata?: unknown,
+): Promise<boolean> {
   const { data: updated } = await supabaseAdmin
     .from("payments")
     .update({
@@ -565,7 +571,9 @@ export async function failPayment(supabaseAdmin: SupabaseAdmin, paymentId: strin
     .eq("status", "pending")
     .select("order_id")
     .maybeSingle();
-  if (updated) await refreshOrderPayments(supabaseAdmin, updated.order_id);
+  if (!updated) return false;
+  await refreshOrderPayments(supabaseAdmin, updated.order_id);
+  return true;
 }
 
 /** Ask Snippe for one payment. Throws when the provider cannot be reached. */
@@ -695,11 +703,13 @@ export async function expireUnconfirmedPrompt(supabaseAdmin: SupabaseAdmin, paym
   const palm = readPalmMeta(payment.metadata);
   const prompted = Boolean(payment.snippe_reference) || palm.source === "palmpesa";
   if (!prompted || !promptWindowClosed(payment.created_at, Date.now())) return;
-  await failPayment(supabaseAdmin, payment.id, "expired", {
+  const expired = await failPayment(supabaseAdmin, payment.id, "expired", {
     ...metaRecord(payment.metadata),
     source: "prompt_timeout",
     reason: PROMPT_TIMEOUT_REASON,
   });
+  // A scheduled run and a page visit can overlap; only the one that expired the payment may cancel the order.
+  if (!expired) return;
   const { data: order } = await supabaseAdmin
     .from("orders")
     .select("id,order_number,status,amount_paid,user_id")

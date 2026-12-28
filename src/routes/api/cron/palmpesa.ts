@@ -1,13 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refuseCronRequest } from "@/lib/cron-auth.server";
 
-/** Backup check for PalmPesa. The callback is the fast path; this catches a missed callback. */
+/**
+ * Backup check for PalmPesa (and Snippe). The callback is the fast path; this catches a missed callback.
+ * Vercel runs it once a day (Hobby limit); cron-job.org can call it more often. Safe to call twice.
+ */
 export const Route = createFileRoute("/api/cron/palmpesa")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const secret = process.env["CRON_SECRET"]?.trim();
-        const auth = request.headers.get("authorization") ?? "";
-        if (secret && auth !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
+        const refused = refuseCronRequest(request);
+        if (refused) return refused;
         try {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { reconcileOpenPalmPayments, reconcileOpenSnippePayments } = await import("@/lib/order-payments.server");

@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { refuseCronRequest } from "@/lib/cron-auth.server";
 
-/** Backup check for Snippe. The webhook is the fast path; this catches a missed webhook. */
+/**
+ * Backup check for Snippe. The webhook is the fast path; this catches a missed webhook.
+ * Vercel runs it once a day (Hobby limit); cron-job.org calls it every 5 minutes. Safe to call twice.
+ */
 export const Route = createFileRoute("/api/cron/snippe")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const secret = process.env["CRON_SECRET"]?.trim();
-        const auth = request.headers.get("authorization") ?? "";
-        if (secret && auth !== `Bearer ${secret}`)
-          return new Response("Unauthorized", { status: 401 });
+        const refused = refuseCronRequest(request);
+        if (refused) return refused;
         try {
           const { snippeReconcileEnabled } = await import("@/lib/snippe-decision");
           if (!snippeReconcileEnabled(process.env))
