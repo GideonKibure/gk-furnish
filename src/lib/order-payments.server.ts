@@ -469,18 +469,45 @@ export async function completePayment(
   await reopenUnpaidExpiry(supabaseAdmin, payment.order_id);
   const { data: order } = await supabaseAdmin
     .from("orders")
-    .select("order_number,customer_name,email,tracking_token,amount_due,total_amount")
+    .select("order_number,customer_name,phone,email,tracking_token,amount_due,total_amount")
     .eq("id", payment.order_id)
     .maybeSingle();
+  const { sendAdminNotification } = await import("@/lib/mailjet.server");
+  const purpose =
+    payment.purpose === "full"
+      ? "full payment"
+      : payment.purpose === "balance"
+        ? "balance"
+        : "advance";
+  await sendAdminNotification({
+    subject: `Payment received for order ${order?.order_number ?? orderNumber}`,
+    headline: "A customer payment was confirmed",
+    paragraphs: [`Payment for order ${order?.order_number ?? orderNumber} has been confirmed.`],
+    facts: [
+      { label: "Customer", value: order?.customer_name ?? "Unknown" },
+      { label: "Phone", value: order?.phone ?? "Not provided" },
+      { label: "Amount received", value: formatAmount(received) },
+      { label: "Payment type", value: purpose },
+      { label: "Payment method", value: details.provider || "Not provided" },
+      { label: "Receipt", value: receipt },
+      ...(details.providerReference
+        ? [{ label: "Provider reference", value: details.providerReference }]
+        : []),
+    ],
+    link: `${SITE.url}/admin/payments`,
+    linkLabel: "View payments",
+  });
   if (order?.email) {
     const { sendCustomerEmail, orderTrackingLink } = await import("@/lib/mailjet.server");
-    const purpose = payment.purpose === "full" ? "full payment" : payment.purpose === "balance" ? "balance" : "advance";
     const remaining = Math.max(0, Math.round(Number(order.amount_due ?? order.total_amount ?? 0)));
     await sendCustomerEmail({
       email: order.email,
       name: order.customer_name,
       subject: `Receipt ${receipt} for order ${order.order_number}`,
-      preview: remaining > 0 ? `${formatAmount(remaining)} remains before handover.` : "This order is paid in full.",
+      preview:
+        remaining > 0
+          ? `${formatAmount(remaining)} remains before handover.`
+          : "This order is paid in full.",
       headline: remaining > 0 ? "Payment received" : "You're paid in full",
       paragraphs: [
         `This confirms your ${purpose} for order ${order.order_number}. Keep the receipt number with your records.`,

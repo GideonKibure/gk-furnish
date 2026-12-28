@@ -32,7 +32,11 @@ VALUES ('PASTE-USER-UUID-HERE');
 
 Forgotten passwords are reset from `/account/forgot` for everyone. Admin accounts must choose a strong password (12+ characters, upper and lower case, a number and a symbol).
 
-## 3. Customer login (Supabase Auth)
+## 3. Admin email alerts
+
+The site emails `gideonkibure@gmail.com` when a customer places a storefront order, submits payment proof for review, or has a payment confirmed. Proof-submission alerts are marked unconfirmed until reviewed. These alerts use Mailjet, the same provider used for customer emails. Set `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, and `MAILJET_FROM_EMAIL` in the server environment (with a sender address verified in Mailjet), then redeploy. Email delivery failures do not interrupt orders or payments.
+
+## 4. Customer login (Supabase Auth)
 
 In Supabase → Authentication → URL configuration:
 
@@ -55,7 +59,7 @@ Email and password sign-up is on by default. Under Authentication → Emails you
 2. Add the authorised redirect URI shown in Supabase → Authentication → Providers → Google (it looks like `https://YOUR-PROJECT.supabase.co/auth/v1/callback`).
 3. Paste the client ID and secret into Supabase → Authentication → Providers → Google and enable it.
 
-## 4. Snippe mobile money
+## 5. Snippe mobile money
 
 Snippe sends a PIN prompt to the customer's phone (M-Pesa, Airtel Money, Mixx by Yas, HaloPesa). The site uses it when `SNIPPE_API_KEY` is set and `PAYMENT_MODE` is not `palmpesa`. Bank payments stay on the screenshot flow. Do not put the key in the frontend, in Git, or in a `VITE_` variable.
 
@@ -69,7 +73,7 @@ Snippe sends a PIN prompt to the customer's phone (M-Pesa, Airtel Money, Mixx by
 
 Until the key is set, checkout still saves the order and shows the workshop pay numbers plus the screenshot form.
 
-## 5. PalmPesa mobile money
+## 6. PalmPesa mobile money
 
 PalmPesa has no sandbox. A test payment of a few hundred shillings to your own phone is a real charge. Do not put the token in the frontend, in Git, or in a `VITE_` variable.
 
@@ -85,7 +89,7 @@ Until the token is set, checkout still saves the order and the customer can choo
 
 Run `node --experimental-strip-types --test src/lib/palmpesa.test.ts` for the payment rules. Those tests use mocked results, not PalmPesa.
 
-## 6. Payment policy
+## 7. Payment policy
 
 - Advance tiers are set in **Admin → Site settings → Advance payment tiers** (defaults: 50% standard, 60% custom or from TSh 1,000,000, 70% large from TSh 3,000,000 or 10+ items).
 - Order statuses (after 0008): Pending → Awaiting payment → Confirmed → Processing → In production → Ready → Out for delivery → Delivered → Completed, plus Cancelled and Refunded. *Awaiting payment* and *Processing* have no extra rules.
